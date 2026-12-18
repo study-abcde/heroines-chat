@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HEROINES chat（非公式）</title>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef0ff;--card:#fff;--ink:#242047;--me:#ffd3e8;--go:#4b3fd6}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#17142e;--card:#25214a;--ink:#f2f0ff;--me:#6b2b55;--go:#8f84ff}}
+body{margin:0 auto;max-width:30rem;padding:1rem;background:var(--bg);color:var(--ink);font:500 16px/1.6 "Zen Maru Gothic",sans-serif}
+h1{font-size:2.2rem;margin:.5rem 0;border-bottom:.4rem solid #ff5fa8;display:inline-block}
+input,select,button{font:inherit;width:100%;box-sizing:border-box;margin:.3rem 0;padding:.7rem;border-radius:.8rem;border:1px solid var(--go);background:var(--card);color:var(--ink)}
+button{background:var(--go);color:#fff;font-weight:900}
+button:disabled{opacity:.5}
+.row{display:flex;gap:.5rem}
+#log{height:50vh;overflow-y:auto;display:flex;flex-direction:column;gap:.4rem}
+#log p{margin:0;padding:.5rem .8rem;border-radius:1rem;background:var(--card);align-self:flex-start;max-width:80%;overflow-wrap:anywhere}
+#log p.me{background:var(--me);align-self:flex-end}
+#bar,#quote{display:flex;gap:.3rem;align-items:center}
+#bar button,#quote button{width:auto;flex:1;margin:.2rem 0;padding:.4rem;background:var(--card);color:var(--ink)}
+#quote span{flex:5;font-size:.85rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#log small{display:block;opacity:.65;border-left:3px solid #ff5fa8;padding-left:.4rem}
+#log b{display:flex;justify-content:flex-end;gap:.25rem;margin:.2rem -.3rem -1.1rem 0;font-weight:500}
+#log b:empty{display:none}
+#log p:has(i){margin-bottom:.8rem}
+#log i{font-style:normal;font-size:.8rem;line-height:1.5;padding:0 .5rem;border-radius:1rem;background:var(--bg);border:2px solid #ff5fa8;box-shadow:0 1px 3px #0004}
+#log i.me{border-color:var(--go)}
+#notice{background:var(--me);padding:.6rem .8rem;border-radius:.8rem;white-space:pre-wrap;overflow-wrap:anywhere}
+#adminRow[hidden]~#panel,[hidden]{display:none!important}
+#stamps{display:flex;flex-wrap:wrap;gap:.3rem}
+#stamps button{width:auto;flex:1;margin:0;padding:.3rem .5rem;font-size:.8rem;background:var(--card);color:var(--ink)}
+#log p.stamp{font-size:1.5rem;font-weight:900;background:var(--card);border:3px dashed #ff5fa8}
+#hist{margin:.5rem 0}
+#hist summary{cursor:pointer;font-weight:900;padding:.3rem 0}
+#histList{max-height:14rem;overflow-y:auto}
+#histList p{margin:.25rem 0;padding:.4rem .7rem;border-radius:.8rem;background:var(--card);overflow-wrap:anywhere;font-size:.9rem}
+#histList small{opacity:.65;margin-left:.4rem}
+#histClear{background:var(--card);color:var(--ink);font-weight:500;font-size:.85rem;padding:.4rem}
+#dbg{font-size:.7rem;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card);padding:.5rem;border-radius:.6rem;max-height:40vh;overflow:auto}
+</style></head><body>
+<h1>HEROINES chat</h1>
+<p>HEROINESファン同士の1対1チャット（非公式のファンサイトです）</p>
+
+<p id="notice" hidden></p>
+<p id="count">今の人数：「相手をさがす」を押すと表示</p>
+
+<section id="start">
+<input id="name" maxlength="12" placeholder="ニックネーム">
+<input id="oshi" maxlength="20" placeholder="推しグループ">
+<input id="xid" maxlength="16" placeholder="XのID（任意・教える押すまで非公開）" autocapitalize="off" autocorrect="off">
+<p><strong>出会い目的の利用は禁止です。</strong>ファン同士の推し語りに使ってね。</p>
+<p>本名・学校・住所・最寄り駅は書かないでね。嫌なことがあったら通報してください。通報すると直近の会話が管理人に送られます。</p>
+<label id="adminRow" hidden><input id="showAdmin" type="checkbox" checked style="width:auto;margin-right:.4rem">相手に「管理人」と表示する</label>
+<div id="panel">
+<input id="noticeText" maxlength="100" placeholder="お知らせ（空欄で非表示）">
+<label><input id="closed" type="checkbox" style="width:auto;margin-right:.4rem">メンテナンス中にする</label>
+<button type="button" id="save">お知らせ・メンテを反映</button>
+</div>
+<details id="hist"><summary id="histSum">最近話した人</summary><div id="histList"></div><button type="button" id="histClear">履歴を消す</button></details>
+<button id="go">相手をさがす</button>
+</section>
+
+<section id="chat" hidden>
+<p id="status" aria-live="polite"></p>
+<div id="log"></div>
+<p id="typing" aria-live="polite" style="margin:0;min-height:1.6em;font-size:.85rem"></p>
+<div id="bar" hidden></div>
+<div id="quote" hidden><span></span><button type="button">×</button></div>
+<div id="stamps" hidden></div>
+<form id="form" class="row"><input id="text" maxlength="200" placeholder="メッセージ" autocomplete="off"><button style="width:6rem">送る</button></form>
+<button id="swap">XのIDを教える</button>
+<button id="skip">次の相手へ</button>
+<div class="row"><button id="next">終了</button><button id="report">通報・ブロック</button></div>
+<pre id="dbg" hidden></pre>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const showError = e => alert("エラー：" + (e && (e.message || e.code) || e));
+window.onerror = m => showError(m);
+window.onunhandledrejection = e => showError(e.reason);
+const sb = supabase.createClient("https://jcwpuapyihjirmuidagc.supabase.co", "sb_publishable_6sIGCa5I7Hirj-pKf7Lyow_pY48kagZ");
+const LIMIT = 190;
+const $ = id => document.getElementById(id);
+// ?debug を付けて開くと、接続の経過が画面に出る（合言葉やキーは出さない）
+const DEBUG = /[?&]debug/.test(location.search);
+let dbgT = Date.now();
+const dbg = m => { if (!DEBUG) return; const e = $("dbg"); e.hidden = false; e.textContent += `[${((Date.now() - dbgT) / 1000).toFixed(1)}s] ${m}\n`; e.scrollTop = 1e9; };
+const ctype = s => (/ typ (\w+)/.exec(s || "") || [])[1] || "?";
+let me, room, ch, other, profile, myId, asked, ended, typing = false;
+let idleTimer, beatTimer, typingTimer, goneTimer, joinTimer, pingTimer;
+let away = false, pending = [], partner = "";
+try { $("xid").value = localStorage.xid || ""; } catch {}
+const blocked = () => { try { return JSON.parse(localStorage.sbBlocked || "[]"); } catch { return []; } };
+const rpc = async (name, args) => { const { data, error } = await sb.rpc(name, args); if (error) throw error; return data; };
+const beat = async active => { const n = await rpc("beat", { active }); $("count").textContent = `今の人数：${n}人`; return n; };
+// 最近話した人の履歴（この端末にだけ保存。最大30人）
+const HIST_MAX = 30;
+function history() { try { const h = JSON.parse(localStorage.sbHistory || "[]"); return Array.isArray(h) ? h : []; } catch { return []; } }
+function addHistory(n, o) {
+  try {
+    const h = history().filter(x => !(x.n === n && x.o === o));
+    h.unshift({ n, o, t: Date.now() });
+    localStorage.sbHistory = JSON.stringify(h.slice(0, HIST_MAX));
+  } catch {}
+  renderHistory();
+}
+function renderHistory() {
+  const h = history(), box = $("histList");
+  box.replaceChildren(...h.map(x => {
+    const p = document.createElement("p"), d = new Date(x.t), s = document.createElement("small");
+    p.textContent = `${String(x.n).slice(0, 12)}さん（推し：${String(x.o).slice(0, 20)}）`;
+    s.textContent = `${d.getMonth() + 1}/${d.getDate()}`;
+    p.append(s); return p;
+  }));
+  $("histSum").textContent = h.length ? `最近話した人（${h.length}人）` : "最近話した人（まだいません）";
+  $("histClear").hidden = !h.length;
+}
+$("histClear").onclick = () => {
+  if (!confirm("履歴をすべて消しますか？")) return;
+  try { localStorage.removeItem("sbHistory"); } catch {}
+  renderHistory();
+};
+renderHistory();
+// 会話はTURN中継専用のWebRTC（相手にIPは伝わらない）。Supabaseはマッチと合図だけ
+let pc, dc, handlers = {}, ice, iceAt = 0, rtcTimer, rtcTick;
+const ready = () => dc?.readyState === "open";
+const send = (event, payload = {}) => { if (ready()) dc.send(JSON.stringify({ event, payload })); };
+const signal = (event, payload = {}) => ch && ch.send({ type: "broadcast", event, payload });
+async function iceServers() {
+  if (ice && Date.now() - iceAt < 3600000) return ice;
+  const { data, error } = await sb.functions.invoke("turn");
+  if (error || !data?.iceServers) throw new Error("中継サーバーに接続できませんでした");
+  iceAt = Date.now();
+  return ice = data.iceServers;
+}
+function closeRtc() {
+  clearTimeout(rtcTimer); clearInterval(rtcTick);
+  if (dc) { dc.onmessage = dc.onopen = null; dc.close(); }
+  if (pc) { pc.onicecandidate = pc.onconnectionstatechange = pc.ondatachannel = null; pc.close(); }
+  pc = dc = null;
+}
+
+// 登録済みの端末だけに、表示の切り替えを出す
+try { $("showAdmin").checked = localStorage.showAdmin !== "0"; } catch {}
+$("showAdmin").onchange = () => { try { localStorage.showAdmin = $("showAdmin").checked ? "1" : "0"; } catch {} };
+sb.auth.getSession().then(async ({ data }) => {
+  if (!data.session) return;
+  const yes = await rpc("claim_admin", { pass: "" });
+  $("adminRow").hidden = !yes;
+  if (yes) { // 管理人は「探す」を押さなくても人数を表示（自分は数に入れない）
+    const show = () => beat(false).catch(() => {});
+    show(); setInterval(show, 15000);
+  }
+  // 押し間違いの解除：管理人の端末で ?admin を開いたときだけ、年齢の回答を消す
+  if (yes && new URLSearchParams(location.search).has("admin")) localStorage.removeItem("under18");
+}).catch(() => {});
+
+async function login() {
+  let { data: { session } } = await sb.auth.getSession();
+  if (!session) {
+    const { data, error } = await sb.auth.signInAnonymously();
+    if (error) throw error;
+    session = data.session;
+  }
+  me = session.user.id;
+}
+
+// お知らせとメンテナンス
+let closed = false, filled = false;
+async function site() {
+  const { data } = await sb.from("site").select("notice,closed").single();
+  if (!data) return;
+  closed = data.closed;
+  const t = (closed ? "【メンテナンス中】" : "") + data.notice;
+  $("notice").textContent = t; $("notice").hidden = !t;
+  if (!filled) { filled = true; $("noticeText").value = data.notice; $("closed").checked = closed; }
+}
+site(); setInterval(() => { if (!document.hidden) site(); }, 60000);
+$("save").onclick = async () => {
+  await rpc("set_site", { n: $("noticeText").value.trim(), c: $("closed").checked });
+  await site(); alert("反映しました");
+};
+
+$("go").onclick = async () => {
+  if (!$("name").value.trim()) return alert("ニックネームを入れてね");
+  myId = $("xid").value.trim().replace(/^@/, "");
+  if (myId && !/^\w{1,15}$/.test(myId)) return alert("XのIDは半角英数字と_で15文字までです");
+  try { localStorage.xid = myId; } catch {}
+  $("go").disabled = true;
+  try {
+    await login();
+    if (new URLSearchParams(location.search).has("admin") && !(await rpc("claim_admin", { pass: "" }))) {
+      const pass = prompt("管理人の合言葉");
+      if (pass && !(await rpc("claim_admin", { pass }))) alert("合言葉が違います");
+    }
+    await site();
+    if (closed && !(await rpc("claim_admin", { pass: "" }))) return alert("今はメンテナンス中です。少し待ってからもう一度試してね");
+    if (await beat(false) >= LIMIT && !(await rpc("claim_admin", { pass: "" }))) return alert("今は満員です。少し待ってからもう一度試してね");
+    $("adminRow").hidden = !(await rpc("claim_admin", { pass: "" }));
+    await beat(true);
+    profile = { name: $("name").value.trim(), oshi: $("oshi").value.trim(), hideAdmin: !$("showAdmin").checked };
+    $("start").hidden = true; $("chat").hidden = false;
+    clearInterval(beatTimer);
+    beatTimer = setInterval(() => beat(true).catch(() => {}), 60000);
+    touch();
+    await find();
+  } catch (e) { showError(e); await stop(); }
+  finally { $("go").disabled = false; }
+};
+
+async function leave() {
+  clearTimeout(typingTimer); clearTimeout(goneTimer); clearTimeout(joinTimer); clearInterval(pingTimer);
+  if (!ch) return closeRtc();
+  const old = ch; if (!ended) send("bye"); ch = other = null;
+  if (!ended) await old.send({ type: "broadcast", event: "bye", payload: {} });
+  closeRtc();
+  await sb.removeChannel(old);
+}
+
+async function find() {
+  await leave();
+  dbgT = Date.now(); if (DEBUG) $("dbg").textContent = "";
+  asked = ended = typing = away = false; pending = []; partner = ""; $("typing").textContent = ""; $("text").value = "";
+  $("log").textContent = ""; pick = replyTo = ""; $("bar").hidden = $("quote").hidden = true; $("status").textContent = "相手をさがしています…";
+  $("swap").disabled = true; $("swap").textContent = "XのIDを教える";
+  await beat(true);
+  const found = await rpc("find_room", { blocked: blocked(), is_test: location.pathname.includes("/test") });
+  room = found.id;
+  dbg("部屋に入った（相手待ち=" + !found.joined + "）");
+  const servers = await iceServers();
+  dbg("中継サーバー: " + servers.flatMap(x => [].concat(x.urls)).map(u => u.replace(/\?.*/, "")).join(" , "));
+  await sb.realtime.setAuth();
+  const c = ch = sb.channel("room:" + room, { config: { private: true } });
+  const hi = reply => c.send({ type: "broadcast", event: "hi", payload: { uid: me, reply, ...profile } });
+  const alive = () => { clearTimeout(goneTimer); if (!document.hidden) goneTimer = setTimeout(finish, away ? 180000 : 130000); };
+  // 相手が戻ったら表示を直して、離席中に書いた分を送り直す
+  const back = () => {
+    away = false; alive();
+    if (partner && ready()) $("status").textContent = partner;
+    pending.splice(0).forEach(([ev, data]) => send(ev, data));
+  };
+  theirAdmin = false; $("stamps").hidden = $("adminRow").hidden;
+  handlers = {};
+  const on = (event, fn) => { handlers[event] = fn; };
+  const p = pc = new RTCPeerConnection({ iceServers: servers, iceTransportPolicy: "relay" });
+  p.onicecandidateerror = e => dbg(`ICEエラー ${e.errorCode} ${e.errorText || ""} ${String(e.url || "").replace(/\?.*/, "")}`);
+  p.oniceconnectionstatechange = () => dbg("ice: " + p.iceConnectionState);
+  p.onicegatheringstatechange = () => dbg("gather: " + p.iceGatheringState);
+  p.onsignalingstatechange = () => dbg("signaling: " + p.signalingState);
+  const waiting = [];
+  let queue = Promise.resolve();
+  const use = d => {
+    dc = d;
+    d.onmessage = e => { const m = JSON.parse(e.data); handlers[m.event]?.({ payload: m.payload || {} }); };
+    d.onclose = () => dbg("データチャネル close");
+    d.onopen = () => {
+      dbg("データチャネル open");
+      if (c !== ch || ended) return;
+      clearTimeout(rtcTimer); $("status").textContent = partner;
+      if (myId) $("swap").disabled = false;
+      if (document.hidden) send("away");
+    };
+  };
+  p.ondatachannel = e => use(e.channel);
+  p.onicecandidate = e => { dbg(e.candidate ? "自分の候補: " + ctype(e.candidate.candidate) : "候補の収集おわり"); if (c === ch && e.candidate) signal("ice", e.candidate.toJSON()); };
+  p.onconnectionstatechange = () => {
+    dbg("conn: " + p.connectionState);
+    if (c !== ch || ended || p.connectionState !== "failed") return;
+    finish(); $("status").textContent = "接続が切れました。「次の相手へ」を押してね";
+  };
+  const step = fn => { queue = queue.then(() => c === ch && fn()).catch(e => { dbg("エラー: " + (e && (e.message || e))); showError(e); }); };
+  c.on("broadcast", { event: "sdp" }, ({ payload }) => step(async () => {
+    dbg("sdp受信: " + payload.type);
+    await p.setRemoteDescription(payload);
+    for (const x of waiting.splice(0)) await p.addIceCandidate(x);
+    if (payload.type !== "offer") return;
+    await p.setLocalDescription(await p.createAnswer());
+    signal("sdp", p.localDescription.toJSON());
+  }));
+  c.on("broadcast", { event: "ice" }, ({ payload }) => step(async () => {
+    dbg("ice受信: " + ctype(payload.candidate));
+    if (p.remoteDescription) await p.addIceCandidate(payload); else waiting.push(payload);
+  }));
+  c.on("broadcast", { event: "bye" }, () => c === ch && finish());
+  on("stamp", ({ payload }) => { if (c === ch && theirAdmin && STAMPS[payload.n]) { touch(); stamp(payload.n, false, String(payload.i)); } });
+  on("away", () => {
+    if (c !== ch || !other || ended) return;
+    away = true; alive(); $("typing").textContent = ""; $("status").textContent = "相手は離席中です…";
+  });
+  on("back", () => { if (c === ch && other && !ended) back(); });
+  c.on("broadcast", { event: "hi" }, ({ payload: o }) => {
+    if (c !== ch || ended) return;
+    clearTimeout(joinTimer); back();
+    if (!o.reply) hi(true);
+    if (other) return;
+    other = o.uid;
+    const nm = String(o.name).slice(0, 12).replaceAll("管理人", "");
+    partner = `${nm}さん（推しグル：${String(o.oshi || "ひみつ").slice(0, 20).replaceAll("管理人", "")}）とつながりました`;
+    $("status").textContent = "接続しています…";
+    dbg("相手のhi受信 / 役割: " + (me < other ? "offer側" : "answer側"));
+    addHistory(nm, String(o.oshi || "ひみつ").slice(0, 20).replaceAll("管理人", ""));
+    let sec = 0; clearInterval(rtcTick);
+    rtcTick = setInterval(() => { sec++; if (c !== ch || ready() || ended) return clearInterval(rtcTick); if (!away) $("status").textContent = `接続しています…（${sec}秒）`; }, 1000);
+    rtcTimer = setTimeout(() => { if (c === ch && !ready() && !ended) { clearInterval(rtcTick); $("status").textContent = "接続できませんでした。「次の相手へ」を押してね"; } }, 30000);
+    if (me < other) step(async () => {
+      use(p.createDataChannel("chat"));
+      await p.setLocalDescription(await p.createOffer());
+      signal("sdp", p.localDescription.toJSON());
+    });
+    rpc("partner_is_admin", { r: room }).then(yes => {
+      if (c === ch) theirAdmin = yes === true;
+      if (!yes || o.hideAdmin || c !== ch || ended) return;
+      partner = `${nm}さん（管理人）とつながりました`;
+      if (!away && ready()) $("status").textContent = partner;
+    }).catch(() => {});
+    if (!myId) $("swap").textContent = "XのID未登録（最初の画面で登録）";
+    else if (ready()) $("swap").disabled = false;
+  });
+  on("ping", () => { if (c === ch && other && !ended) { if (away) back(); else alive(); } });
+  on("msg", ({ payload }) => { if (c === ch) { touch(); add(String(payload.t).slice(0, 200), false, String(payload.i), String(payload.q || "")); } });
+  on("react", ({ payload }) => { if (c === ch && EMOJI.concat("").includes(payload.e)) react(String(payload.i), false, payload.e); });
+  on("typing", ({ payload }) => { if (c === ch && !ended) $("typing").textContent = payload.on ? "相手が入力中…" : ""; });
+  on("ok", () => c === ch && showId().catch(showError));
+  on("bye", () => c === ch && finish());
+  c.subscribe(async status => {
+    if (c !== ch) return;
+    if (status === "SUBSCRIBED") {
+      hi(false);
+      clearInterval(pingTimer);
+      pingTimer = setInterval(() => { if (c === ch && other && !ended) send("ping"); }, 60000);
+      // 相手がいた部屋に入ったのに反応がなければ、さがし直す
+      if (found.joined && c === ch && !other) joinTimer = setTimeout(() => { if (c === ch && !other) find().catch(showError); }, 20000);
+    } else if ((status === "CHANNEL_ERROR" || status === "TIMED_OUT") && !ended) $("status").textContent = other ? "再接続しています…" : "接続できませんでした。少し待ってからもう一度試してね";
+  });
+}
+
+function finish() {
+  ended = true; $("typing").textContent = ""; $("status").textContent = "相手が退室しました"; $("swap").disabled = true;
+}
+
+async function showId() {
+  const id = await rpc("other_id", { r: room });
+  if (!id || $("swap").textContent === "交換できました") return;
+  add("相手のX：@" + id, false); $("swap").textContent = "交換できました"; $("swap").disabled = true;
+}
+
+const EMOJI = ["❤️", "👍", "😂", "😭", "✨"];
+let pick = "", replyTo = "";
+// 管理人限定スタンプ（受け取り側でも、相手が管理人か確認する）
+const STAMPS = ["🎉 大当たり！", "💖 推し最高！", "👑 管理人参上", "🙌 わかる！", "😭 尊い…", "✨ また話そ！"];
+let theirAdmin = false;
+function stamp(n, mine, i) { add(STAMPS[n], mine, i); $("log").lastChild.classList.add("stamp"); }
+const find1 = id => [...$("log").children].find(p => id && p.dataset.id === id);
+
+function add(text, mine, id, q) {
+  const p = document.createElement("p"), target = find1(q);
+  if (id) p.dataset.id = id;
+  if (target) { const s = document.createElement("small"); s.textContent = target.querySelector("span").textContent.slice(0, 30); p.append(s); }
+  const body = document.createElement("span"); body.textContent = text; p.append(body, document.createElement("b"));
+  if (mine) p.className = "me";
+  $("log").append(p); $("log").scrollTop = 1e9;
+}
+
+function react(id, mine, e) {
+  const p = find1(id);
+  if (!p) return;
+  p.dataset[mine ? "me" : "you"] = e;
+  p.querySelector("b").replaceChildren(...["you", "me"].filter(k => p.dataset[k]).map(k => {
+    const i = document.createElement("i"); i.className = k; i.textContent = p.dataset[k]; return i;
+  }));
+}
+
+// 離席中の相手には、戻ってから送る
+const deliver = (ev, data) => { if (away) pending.push([ev, data]); else send(ev, data); };
+
+function button(label, fn) {
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = label; b.onclick = fn;
+  return b;
+}
+$("stamps").append(...STAMPS.map((label, n) => button(label, () => {
+  if (!other || ended || !ready()) return;
+  const i = Math.random().toString(36).slice(2, 10);
+  deliver("stamp", { n, i }); stamp(n, true, i);
+})));
+$("bar").append(...EMOJI.map(e => button(e, () => {
+  const p = find1(pick); $("bar").hidden = true;
+  if (!p || ended) return;
+  const v = p.dataset.me === e ? "" : e; // 同じ絵文字をもう一度押すと取り消し
+  react(pick, true, v); deliver("react", { i: pick, e: v });
+})), button("返信", () => {
+  const p = find1(pick); $("bar").hidden = true;
+  if (!p || ended) return;
+  replyTo = pick; $("quote").hidden = false;
+  $("quote").firstChild.textContent = "返信：" + p.querySelector("span").textContent;
+  $("text").focus();
+}));
+$("quote").querySelector("button").onclick = () => { replyTo = ""; $("quote").hidden = true; };
+$("log").onclick = e => {
+  const id = e.target.closest("p")?.dataset.id;
+  if (!id || ended) return;
+  $("bar").hidden = pick === id && !$("bar").hidden;
+  pick = id;
+};
+
+async function stop() {
+  clearInterval(beatTimer); clearTimeout(idleTimer);
+  await leave();
+  if (me) await sb.rpc("leave_room");
+  sb.realtime.disconnect();
+  $("chat").hidden = true; $("start").hidden = false;
+  $("count").textContent = "今の人数：「相手をさがす」を押すと表示";
+}
+
+function touch() {
+  clearTimeout(idleTimer);
+  if ($("chat").hidden) return;
+  idleTimer = setTimeout(async () => { await stop(); $("count").textContent = "3分操作がなかったので切断しました"; }, 180000);
+}
+["pointerdown", "keydown", "input"].forEach(n => document.addEventListener(n, touch));
+
+$("skip").onclick = async () => {
+  $("skip").disabled = true; // 二重押し防止（処理が終わればすぐ戻る）
+  try {
+    await site();
+    if (closed && $("adminRow").hidden) return alert("今はメンテナンス中のため、次の相手はさがせません");
+    await find();
+  } finally { $("skip").disabled = false; }
+};
+addEventListener("pagehide", () => { send("bye"); signal("bye"); });
+document.addEventListener("visibilitychange", () => {
+  if (!ch || ended) return;
+  if (document.hidden) { clearTimeout(goneTimer); return send("away"); }
+  send("back");
+  if (other) { clearTimeout(goneTimer); goneTimer = setTimeout(finish, away ? 180000 : 130000); }
+  if (asked) showId().catch(() => {});
+});
+$("next").onclick = () => stop();
+
+$("form").onsubmit = e => {
+  e.preventDefault();
+  const t = $("text").value.trim();
+  if (!t || !other || ended || !ready()) return;
+  const i = Math.random().toString(36).slice(2, 10), q = replyTo;
+  deliver("msg", { i, t, q });
+  add(t, true, i, q); replyTo = ""; $("quote").hidden = true; $("text").value = ""; setTyping(false);
+};
+
+$("swap").onclick = async () => {
+  if (!other || ended || !ready()) return;
+  let under = false;
+  try { under = localStorage.under18 === "1"; } catch {}
+  if (!under && !confirm("XのID交換は18歳以上のみです。\nあなたは18歳以上ですか？")) {
+    under = true;
+    try { localStorage.under18 = "1"; } catch {}
+  }
+  asked = true; $("swap").disabled = true;
+  if (under) { $("swap").textContent = "ID交換は18歳以上のみ"; return; }
+  $("swap").textContent = "相手の「教える」を待っています";
+  await rpc("give_id", { r: room, x: myId });
+  await send("ok");
+  await showId();
+};
+
+function setTyping(on) {
+  clearTimeout(typingTimer);
+  if (on) typingTimer = setTimeout(() => setTyping(false), 3000);
+  if (!other || ended || typing === on) return;
+  typing = on; send("typing", { on });
+}
+$("text").oninput = () => setTyping(!!$("text").value);
+$("text").onblur = () => setTyping(false);
+
+$("report").onclick = async () => {
+  if (!other || !confirm("通報してブロックしますか？")) return;
+  const log = [...$("log").children].slice(-20).map(p => (p.className ? "自分: " : "相手: ") + p.textContent).join("\n");
+  await rpc("report", { r: room, body: log });
+  try { localStorage.sbBlocked = JSON.stringify([...blocked(), other]); } catch {}
+  await stop();
+};
+</script>
+</body></html>
