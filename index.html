@@ -57,6 +57,10 @@ button:disabled{opacity:.5}
 #sBox summary{cursor:pointer;font-weight:900;padding:.3rem 0}
 #sList{max-height:14rem;overflow-y:auto}
 #sList p{margin:.25rem 0;padding:.3rem .6rem;border-radius:.8rem;background:var(--card);font-size:.85rem;overflow-wrap:anywhere}
+#banBox{margin:.3rem 0}
+#banBox summary{cursor:pointer;font-weight:900;padding:.3rem 0}
+#banList{max-height:14rem;overflow-y:auto}
+#banList p{margin:.25rem 0;padding:.3rem .6rem;border-radius:.8rem;background:var(--card);font-size:.85rem;overflow-wrap:anywhere}
 #dbg{font-size:.7rem;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card);padding:.5rem;border-radius:.6rem;max-height:40vh;overflow:auto}
 </style></head><body>
 <h1>HEROINES chat</h1>
@@ -83,6 +87,7 @@ button:disabled{opacity:.5}
 <button type="button" id="sAdd">🎵 クイズの曲を追加</button>
 <details id="sBox"><summary id="sSum">登録済みの曲</summary><div id="sList"></div></details>
 </div>
+<details id="banBox"><summary id="banSum">BAN中の人</summary><div id="banList"></div></details>
 <details id="hist"><summary id="histSum">最近話した人</summary><div id="histList"></div><button type="button" id="histClear">履歴を消す</button></details>
 <button id="go">相手をさがす</button>
 </section>
@@ -96,7 +101,7 @@ button:disabled{opacity:.5}
 <div id="stamps" hidden></div>
 <div id="quiz" hidden>
 <p id="qMsg"></p>
-<p id="qNote">※YouTubeにログインしていると広告が出て、うまく遊べないことがあります。再生できなかった曲はノーカウントになります。</p>
+<p id="qNote">※YouTubeにログインしていると広告が出て、うまく遊べないことがあります。広告が出るときは、LINEなどのアプリ内ブラウザで開くと遊べることがあります。再生できなかった曲はノーカウントになります。</p>
 <div id="qGroup" hidden></div>
 <div id="qBox"></div>
 <div id="qBtns"></div>
@@ -108,6 +113,7 @@ button:disabled{opacity:.5}
 <button id="quizBtn" type="button">🎵 イントロクイズ</button>
 <button id="swap">XのIDを教える</button>
 <button id="skip">次の相手へ</button>
+<button id="banBtn" type="button" hidden>🚫 この相手をBANする</button>
 <div class="row"><button id="next">終了</button><button id="report">通報・ブロック</button></div>
 <pre id="dbg" hidden></pre>
 </section>
@@ -154,7 +160,7 @@ let deck = [];
 const nextTopic = () => { if (!deck.length) { deck = TOPICS.map((_, i) => i); for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; } } return deck.pop(); };
 let me, room, ch, other, profile, myId, asked, ended, typing = false;
 let idleTimer, beatTimer, typingTimer, goneTimer, joinTimer, pingTimer;
-let away = false, pending = [], partner = "", partnerAlt = "";
+let away = false, pending = [], partner = "", partnerAlt = "", bname = "", bans = [];
 try { $("xid").value = localStorage.xid || ""; } catch {}
 const blocked = () => { try { return JSON.parse(localStorage.sbBlocked || "[]"); } catch { return []; } };
 // 一瞬で終わった相手とは、しばらく当たらないようにする（30秒以内に終わったら10分間さける）
@@ -304,12 +310,16 @@ async function leave() {
 async function find() {
   markQuick(other); connAt = 0;
   await leave(); quizReset();
+  try { // BAN中なら使えない。BANした人の一覧も取る（SQL実行前はエラーを無視）
+    if (await rpc("is_banned")) { alert("このアカウントでは利用できません"); return stop(); }
+    bans = (await rpc("banned_list")) || [];
+  } catch {}
   dbgT = Date.now(); if (DEBUG) $("dbg").textContent = "";
   asked = ended = typing = away = false; pending = []; partner = ""; partnerAlt = ""; $("typing").textContent = ""; $("text").value = "";
   $("log").textContent = ""; pick = replyTo = ""; $("bar").hidden = $("quote").hidden = true; $("status").textContent = "相手をさがしています…";
   $("swap").disabled = true; $("swap").textContent = "XのIDを教える";
   await beat(true);
-  const found = await rpc("find_room", { blocked: blocked().concat(recent().map(x => x.u)), is_test: location.pathname.includes("/test"), my_oshi: String(profile.oshi || "").slice(0, 1000), prefer: $("match").value === "1" });
+  const found = await rpc("find_room", { blocked: blocked().concat(recent().map(x => x.u), bans), is_test: location.pathname.includes("/test"), my_oshi: String(profile.oshi || "").slice(0, 1000), prefer: $("match").value === "1" });
   room = found.id;
   dbg("部屋に入った（相手待ち=" + !found.joined + "）");
   const servers = await iceServers();
@@ -324,7 +334,7 @@ async function find() {
     if (partner && ready()) $("status").textContent = partner;
     pending.splice(0).forEach(([ev, data]) => send(ev, data));
   };
-  theirAdmin = false; $("stamps").hidden = $("adminRow").hidden;
+  theirAdmin = false; $("stamps").hidden = $("banBtn").hidden = $("adminRow").hidden;
   handlers = {};
   const on = (event, fn) => { handlers[event] = fn; };
   const p = pc = new RTCPeerConnection({ iceServers: servers, iceTransportPolicy: "relay" });
@@ -381,11 +391,13 @@ async function find() {
   on("back", () => { if (c === ch && other && !ended) back(); });
   c.on("broadcast", { event: "hi" }, ({ payload: o }) => {
     if (c !== ch || ended) return;
+    if (bans.includes(o.uid)) { find().catch(showError); return; } // BAN中の人とはつながらない
     clearTimeout(joinTimer); back();
     if (!o.reply) hi(true);
     if (other) return;
     other = o.uid; connAt = Date.now();
     const nm = String(o.name).slice(0, 12).replaceAll("管理人", "");
+    bname = `${nm}（${oshiText(o.oshi)}）`;
     const many = String(o.oshi || "").split("|").length > 5, tap = many ? "（タップで全表示）" : "";
     const fullOshi = String(o.oshi || "").split("|").join("、").replaceAll("管理人", "").slice(0, 300);
     const mk = who => many ? `${nm}さん（${who}推しグル：${fullOshi}）とつながりました` : "";
@@ -734,6 +746,33 @@ async function songList() {
 }
 $("sBox").ontoggle = () => { if ($("sBox").open) songList().catch(showError); };
 
+// ===== 管理人：BAN =====
+$("banBtn").onclick = async () => {
+  if (!other || ended) return;
+  const u = other;
+  if (!confirm(`「${bname}」をBANしますか？\n（次からこの人とはつながらなくなります）`)) return;
+  try {
+    await rpc("ban_user", { u, n: bname });
+    bans = [...new Set([...bans, u])]; alert("BANしました");
+    await find();
+  } catch (e) { showError(e); }
+};
+async function banList() {
+  const list = (await rpc("list_banned")) || [];
+  $("banSum").textContent = `BAN中の人（${list.length}人）`;
+  $("banList").replaceChildren(...list.map(x => {
+    const p = document.createElement("p"), d = new Date(x.at);
+    p.textContent = `${x.name || "名前なし"}｜${d.getMonth() + 1}/${d.getDate()} `;
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = "解除"; b.style.cssText = "width:auto;margin:0;padding:.1rem .6rem";
+    b.onclick = async () => {
+      if (!confirm("BANを解除しますか？")) return;
+      try { await rpc("unban_user", { u: x.uid }); await banList(); } catch (e) { showError(e); }
+    };
+    p.append(b); return p;
+  }));
+}
+$("banBox").ontoggle = () => { if ($("banBox").open) banList().catch(showError); };
 async function stop() {
   quizReset();
   clearInterval(beatTimer); clearTimeout(idleTimer);
