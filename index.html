@@ -24,17 +24,39 @@ button:disabled{opacity:.5}
 #log p:has(i){margin-bottom:.8rem}
 #log i{font-style:normal;font-size:.8rem;line-height:1.5;padding:0 .5rem;border-radius:1rem;background:var(--bg);border:2px solid #ff5fa8;box-shadow:0 1px 3px #0004}
 #log i.me{border-color:var(--go)}
+#notice a{color:inherit;font-weight:900;text-decoration:underline}
 #notice{background:var(--me);padding:.6rem .8rem;border-radius:.8rem;white-space:pre-wrap;overflow-wrap:anywhere}
 #adminRow[hidden]~#panel,[hidden]{display:none!important}
 #stamps{display:flex;flex-wrap:wrap;gap:.3rem}
 #stamps button{width:auto;flex:1;margin:0;padding:.3rem .5rem;font-size:.8rem;background:var(--card);color:var(--ink)}
+#log p.topic{font-weight:900;background:var(--card);border:3px solid #ff5fa8;border-radius:.8rem}
 #log p.stamp{font-size:1.5rem;font-weight:900;background:var(--card);border:3px dashed #ff5fa8}
+#oshiBox{margin:.3rem 0;padding:.5rem .7rem;border:1px solid var(--go);border-radius:.8rem;background:var(--card)}
+#oshiSum{cursor:pointer;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#oshiList{max-height:14rem;overflow-y:auto;margin-top:.4rem}
+#oshiList label{display:flex;align-items:center;gap:.5rem;padding:.25rem 0}
+#oshiList input{width:auto;margin:0}
 #hist{margin:.5rem 0}
 #hist summary{cursor:pointer;font-weight:900;padding:.3rem 0}
 #histList{max-height:14rem;overflow-y:auto}
 #histList p{margin:.25rem 0;padding:.4rem .7rem;border-radius:.8rem;background:var(--card);overflow-wrap:anywhere;font-size:.9rem}
 #histList small{opacity:.65;margin-left:.4rem}
 #histClear{background:var(--card);color:var(--ink);font-weight:500;font-size:.85rem;padding:.4rem}
+#quiz{background:var(--card);border:3px solid #ff5fa8;border-radius:.8rem;padding:.5rem .7rem;margin:.4rem 0}
+#qNote{margin:.2rem 0;font-size:.75rem;opacity:.75}
+#qGroup{max-height:12rem;overflow-y:auto;margin:.3rem 0}
+#qGroup label{display:flex;align-items:center;gap:.5rem;padding:.25rem 0}
+#qGroup input{width:auto;margin:0}
+#qMsg{margin:.2rem 0;white-space:pre-wrap;font-weight:900}
+#qBox{position:relative;height:200px;border-radius:.6rem;overflow:hidden;background:#000;margin:.3rem 0}
+#qBox iframe{position:absolute;inset:0;width:100%;height:100%}
+#qCover{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg);font-weight:900;text-align:center;padding:1rem}
+#quiz[data-s=pick] #qBox,#quiz[data-s=invite] #qBox,#quiz[data-s=inviting] #qBox,#quiz[data-s=done] #qBox{display:none}
+#chat.qz #log{height:18vh}
+#sBox{margin:.3rem 0}
+#sBox summary{cursor:pointer;font-weight:900;padding:.3rem 0}
+#sList{max-height:14rem;overflow-y:auto}
+#sList p{margin:.25rem 0;padding:.3rem .6rem;border-radius:.8rem;background:var(--card);font-size:.85rem;overflow-wrap:anywhere}
 #dbg{font-size:.7rem;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card);padding:.5rem;border-radius:.6rem;max-height:40vh;overflow:auto}
 </style></head><body>
 <h1>HEROINES chat</h1>
@@ -45,15 +67,21 @@ button:disabled{opacity:.5}
 
 <section id="start">
 <input id="name" maxlength="12" placeholder="ニックネーム">
-<input id="oshi" maxlength="20" placeholder="推しグループ">
+<details id="oshiBox"><summary id="oshiSum"></summary><div id="oshiList"></div><input id="oshiOther" maxlength="20" placeholder="その他のグループ名を入力" hidden></details>
+<select id="match"><option value="1">同じ推しの人を優先してさがす</option><option value="0">だれでもOK</option></select>
 <input id="xid" maxlength="16" placeholder="XのID（任意・教える押すまで非公開）" autocapitalize="off" autocorrect="off">
 <p><strong>出会い目的の利用は禁止です。</strong>ファン同士の推し語りに使ってね。</p>
 <p>本名・学校・住所・最寄り駅は書かないでね。嫌なことがあったら通報してください。通報すると直近の会話が管理人に送られます。</p>
 <label id="adminRow" hidden><input id="showAdmin" type="checkbox" checked style="width:auto;margin-right:.4rem">相手に「管理人」と表示する</label>
 <div id="panel">
-<input id="noticeText" maxlength="100" placeholder="お知らせ（空欄で非表示）">
+<input id="noticeText" maxlength="200" placeholder="お知らせ（空欄で非表示）">
 <label><input id="closed" type="checkbox" style="width:auto;margin-right:.4rem">メンテナンス中にする</label>
 <button type="button" id="save">お知らせ・メンテを反映</button>
+<select id="sGrp"></select>
+<input id="sTitle" maxlength="60" placeholder="クイズの曲名">
+<input id="sUrl" placeholder="YouTubeのURL" autocapitalize="off" autocorrect="off">
+<button type="button" id="sAdd">🎵 クイズの曲を追加</button>
+<details id="sBox"><summary id="sSum">登録済みの曲</summary><div id="sList"></div></details>
 </div>
 <details id="hist"><summary id="histSum">最近話した人</summary><div id="histList"></div><button type="button" id="histClear">履歴を消す</button></details>
 <button id="go">相手をさがす</button>
@@ -66,7 +94,18 @@ button:disabled{opacity:.5}
 <div id="bar" hidden></div>
 <div id="quote" hidden><span></span><button type="button">×</button></div>
 <div id="stamps" hidden></div>
+<div id="quiz" hidden>
+<p id="qMsg"></p>
+<p id="qNote">※YouTubeにログインしていると広告が出て、うまく遊べないことがあります。再生できなかった曲はノーカウントになります。</p>
+<div id="qGroup" hidden></div>
+<div id="qBox"></div>
+<div id="qBtns"></div>
+<button type="button" id="qMain"></button>
+<button type="button" id="qClose">クイズをやめる</button>
+</div>
 <form id="form" class="row"><input id="text" maxlength="200" placeholder="メッセージ" autocomplete="off"><button style="width:6rem">送る</button></form>
+<button id="topic" type="button">🎴 お題カードを出す</button>
+<button id="quizBtn" type="button">🎵 イントロクイズ</button>
 <button id="swap">XのIDを教える</button>
 <button id="skip">次の相手へ</button>
 <div class="row"><button id="next">終了</button><button id="report">通報・ブロック</button></div>
@@ -86,11 +125,52 @@ const DEBUG = /[?&]debug/.test(location.search);
 let dbgT = Date.now();
 const dbg = m => { if (!DEBUG) return; const e = $("dbg"); e.hidden = false; e.textContent += `[${((Date.now() - dbgT) / 1000).toFixed(1)}s] ${m}\n`; e.scrollTop = 1e9; };
 const ctype = s => (/ typ (\w+)/.exec(s || "") || [])[1] || "?";
+const GROUPS = ["iLiFE!","夜光性アミューズ","のんふぃく！","GILTY x GILTY","i-COL","Ill","TENRIN","AdamLilith","ガガピエロ","CAL&RES","ポンコツコンポ","ZUTTOMOTTO","パラレルサイダー","LADYBABY","アキシブproject","chuLa","パラディーク","ナナコロビヤオキ","ドレスコード","MEGAFON","テンシンランマン","iON!","Pastel Closet","フルコース","ラストシーン","ハルカエコー","ウメコマチ","iMiN!","ヒロインズ研究生","ヒロインズ研究生大阪","NANIWA NOISE","なう♡すとれーじ","あんふぃる！","HEROINES SCHOOL"];
+const OTHER = "__other";
+const OSHI_MAX = Infinity, OSHI_HINT = "推しグループ（複数OK）";
+const clean = v => String(v || "").replace(/[|、]/g, "").trim();
+const oshiSel = new Set();
+try { const v = JSON.parse(localStorage.oshiSel || "[]"); if (Array.isArray(v)) v.filter(x => GROUPS.includes(x) || x === OTHER).slice(0, OSHI_MAX).forEach(x => oshiSel.add(x)); $("oshiOther").value = localStorage.oshiOther || ""; } catch {}
+const getOshiList = () => GROUPS.filter(g => oshiSel.has(g)).concat(oshiSel.has(OTHER) && clean($("oshiOther").value) ? [clean($("oshiOther").value)] : []);
+const getOshi = () => getOshiList().join("|");
+const oshiText = v => { const l = String(v || "ひみつ").split("|"); return (l.length > 5 ? l.slice(0, 5).join("、") + `ほか${l.length - 5}グループ` : l.join("、")).slice(0, 100).replaceAll("管理人", ""); };
+function oshiSync() {
+  $("oshiOther").hidden = !oshiSel.has(OTHER);
+  const l = getOshiList(); $("oshiSum").textContent = l.length ? "推し：" + l.join("、") : OSHI_HINT;
+  try { localStorage.oshiSel = JSON.stringify([...oshiSel]); localStorage.oshiOther = $("oshiOther").value; } catch {}
+}
+$("oshiList").replaceChildren(...GROUPS.concat(OTHER).map(g => {
+  const l = document.createElement("label"), c = document.createElement("input");
+  c.type = "checkbox"; c.checked = oshiSel.has(g);
+  c.onchange = () => {
+    if (c.checked && oshiSel.size >= OSHI_MAX) { c.checked = false; return alert("推しグループは" + OSHI_MAX + "つまで選べます"); }
+    c.checked ? oshiSel.add(g) : oshiSel.delete(g); oshiSync();
+  };
+  l.append(c, g === OTHER ? "その他（自由入力）" : g); return l;
+}));
+$("oshiOther").oninput = oshiSync; oshiSync();
+const TOPICS = ["推しになったきっかけは？","最初に見たライブはどれ？","推しの好きなところ3つ","一番好きな曲は？","最近ハマっている曲は？","推しメンは誰？（箱推しでもOK）","初めて推しを知った日のこと覚えてる？","ライブで一番盛り上がった瞬間は？","推しグループの「これ最高」と思った衣装は？","遠征したことある？どこまで行った？","推し活で一番うれしかった出来事は？","最近見た推しの動画・配信は？","推しの意外な一面って知ってる？","カラオケで歌う推しの曲は？","ライブに持っていく定番アイテムは？","好きなMVはどれ？","推しの好きな振り付けは？","他に推してるグループはある？","推し活を始めて変わったことは？","今年一番よかったライブは？","推しのグッズで一番のお気に入りは？","対バンで気になった子はいた？","最近ライブに行った？どうだった？","推しの好きな言葉・名言は？","ライブ前にやることはある？","推しグループのここが他と違う！と思うところは？"];
+let deck = [];
+const nextTopic = () => { if (!deck.length) { deck = TOPICS.map((_, i) => i); for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; } } return deck.pop(); };
 let me, room, ch, other, profile, myId, asked, ended, typing = false;
 let idleTimer, beatTimer, typingTimer, goneTimer, joinTimer, pingTimer;
-let away = false, pending = [], partner = "";
+let away = false, pending = [], partner = "", partnerAlt = "";
 try { $("xid").value = localStorage.xid || ""; } catch {}
 const blocked = () => { try { return JSON.parse(localStorage.sbBlocked || "[]"); } catch { return []; } };
+// 一瞬で終わった相手とは、しばらく当たらないようにする（30秒以内に終わったら10分間さける）
+const QUICK_MS = 30000, AVOID_MS = 600000;
+let connAt = 0, recentMem = [];
+const recent = () => {
+  let r = recentMem;
+  try { r = JSON.parse(localStorage.sbRecent || "[]"); } catch {}
+  r = r.filter(x => x && x.u && Date.now() - x.t < AVOID_MS);
+  return recentMem = r;
+};
+const markQuick = uid => {
+  if (!uid || !connAt || Date.now() - connAt > QUICK_MS) return;
+  const r = recent().filter(x => x.u !== uid); r.push({ u: uid, t: Date.now() }); recentMem = r;
+  try { localStorage.sbRecent = JSON.stringify(r); } catch {}
+};
 const rpc = async (name, args) => { const { data, error } = await sb.rpc(name, args); if (error) throw error; return data; };
 const beat = async active => { const n = await rpc("beat", { active }); $("count").textContent = `今の人数：${n}人`; return n; };
 // 最近話した人の履歴（この端末にだけ保存。最大30人）
@@ -108,7 +188,7 @@ function renderHistory() {
   const h = history(), box = $("histList");
   box.replaceChildren(...h.map(x => {
     const p = document.createElement("p"), d = new Date(x.t), s = document.createElement("small");
-    p.textContent = `${String(x.n).slice(0, 12)}さん（推し：${String(x.o).slice(0, 20)}）`;
+    p.textContent = `${String(x.n).slice(0, 12)}さん（推し：${String(x.o).slice(0, 80)}）`;
     s.textContent = `${d.getMonth() + 1}/${d.getDate()}`;
     p.append(s); return p;
   }));
@@ -172,7 +252,11 @@ async function site() {
   if (!data) return;
   closed = data.closed;
   const t = (closed ? "【メンテナンス中】" : "") + data.notice;
-  $("notice").textContent = t; $("notice").hidden = !t;
+  $("notice").replaceChildren(...t.split(/(https?:\/\/[\w\-.~:\/?#@!$&'()*+,;=%]+)/g).map((x, i) => {
+    if (!(i % 2)) return document.createTextNode(x);
+    const a = document.createElement("a"); a.href = x; a.textContent = x; a.target = "_blank"; a.rel = "noopener noreferrer"; return a;
+  }));
+  $("notice").hidden = !t;
   if (!filled) { filled = true; $("noticeText").value = data.notice; $("closed").checked = closed; }
 }
 site(); setInterval(() => { if (!document.hidden) site(); }, 60000);
@@ -198,7 +282,7 @@ $("go").onclick = async () => {
     if (await beat(false) >= LIMIT && !(await rpc("claim_admin", { pass: "" }))) return alert("今は満員です。少し待ってからもう一度試してね");
     $("adminRow").hidden = !(await rpc("claim_admin", { pass: "" }));
     await beat(true);
-    profile = { name: $("name").value.trim(), oshi: $("oshi").value.trim(), hideAdmin: !$("showAdmin").checked };
+    profile = { name: $("name").value.trim(), oshi: getOshi(), hideAdmin: !$("showAdmin").checked };
     $("start").hidden = true; $("chat").hidden = false;
     clearInterval(beatTimer);
     beatTimer = setInterval(() => beat(true).catch(() => {}), 60000);
@@ -218,13 +302,14 @@ async function leave() {
 }
 
 async function find() {
-  await leave();
+  markQuick(other); connAt = 0;
+  await leave(); quizReset();
   dbgT = Date.now(); if (DEBUG) $("dbg").textContent = "";
-  asked = ended = typing = away = false; pending = []; partner = ""; $("typing").textContent = ""; $("text").value = "";
+  asked = ended = typing = away = false; pending = []; partner = ""; partnerAlt = ""; $("typing").textContent = ""; $("text").value = "";
   $("log").textContent = ""; pick = replyTo = ""; $("bar").hidden = $("quote").hidden = true; $("status").textContent = "相手をさがしています…";
   $("swap").disabled = true; $("swap").textContent = "XのIDを教える";
   await beat(true);
-  const found = await rpc("find_room", { blocked: blocked(), is_test: location.pathname.includes("/test") });
+  const found = await rpc("find_room", { blocked: blocked().concat(recent().map(x => x.u)), is_test: location.pathname.includes("/test"), my_oshi: String(profile.oshi || "").slice(0, 1000), prefer: $("match").value === "1" });
   room = found.id;
   dbg("部屋に入った（相手待ち=" + !found.joined + "）");
   const servers = await iceServers();
@@ -282,7 +367,13 @@ async function find() {
     if (p.remoteDescription) await p.addIceCandidate(payload); else waiting.push(payload);
   }));
   c.on("broadcast", { event: "bye" }, () => c === ch && finish());
+  on("topic", ({ payload }) => { if (c === ch && TOPICS[payload.n]) { touch(); topicCard(payload.n, false, String(payload.i)); } });
   on("stamp", ({ payload }) => { if (c === ch && theirAdmin && STAMPS[payload.n]) { touch(); stamp(payload.n, false, String(payload.i)); } });
+  on("qinv", ({ payload }) => { if (c === ch) { touch(); quizInvite(payload).catch(() => {}); } });
+  on("qacc", () => { if (c === ch && qz && qz.host && qz.state === "inviting") quizStart(); });
+  on("qno", () => { if (c === ch) quizEnd("相手が断りました"); });
+  on("qend", () => { if (c === ch) quizEnd("相手がクイズを終了しました"); });
+  on("qres", ({ payload }) => { if (c === ch) quizRes(payload); });
   on("away", () => {
     if (c !== ch || !other || ended) return;
     away = true; alive(); $("typing").textContent = ""; $("status").textContent = "相手は離席中です…";
@@ -293,12 +384,15 @@ async function find() {
     clearTimeout(joinTimer); back();
     if (!o.reply) hi(true);
     if (other) return;
-    other = o.uid;
+    other = o.uid; connAt = Date.now();
     const nm = String(o.name).slice(0, 12).replaceAll("管理人", "");
-    partner = `${nm}さん（推しグル：${String(o.oshi || "ひみつ").slice(0, 20).replaceAll("管理人", "")}）とつながりました`;
+    const many = String(o.oshi || "").split("|").length > 5, tap = many ? "（タップで全表示）" : "";
+    const fullOshi = String(o.oshi || "").split("|").join("、").replaceAll("管理人", "").slice(0, 300);
+    const mk = who => many ? `${nm}さん（${who}推しグル：${fullOshi}）とつながりました` : "";
+    partner = `${nm}さん（推しグル：${oshiText(o.oshi)}）とつながりました${tap}`; partnerAlt = mk("");
     $("status").textContent = "接続しています…";
     dbg("相手のhi受信 / 役割: " + (me < other ? "offer側" : "answer側"));
-    addHistory(nm, String(o.oshi || "ひみつ").slice(0, 20).replaceAll("管理人", ""));
+    addHistory(nm, oshiText(o.oshi));
     let sec = 0; clearInterval(rtcTick);
     rtcTick = setInterval(() => { sec++; if (c !== ch || ready() || ended) return clearInterval(rtcTick); if (!away) $("status").textContent = `接続しています…（${sec}秒）`; }, 1000);
     rtcTimer = setTimeout(() => { if (c === ch && !ready() && !ended) { clearInterval(rtcTick); $("status").textContent = "接続できませんでした。「次の相手へ」を押してね"; } }, 30000);
@@ -310,7 +404,7 @@ async function find() {
     rpc("partner_is_admin", { r: room }).then(yes => {
       if (c === ch) theirAdmin = yes === true;
       if (!yes || o.hideAdmin || c !== ch || ended) return;
-      partner = `${nm}さん（管理人）とつながりました`;
+      partner = `${nm}さん（管理人／推しグル：${oshiText(o.oshi)}）とつながりました${tap}`; partnerAlt = mk("管理人／");
       if (!away && ready()) $("status").textContent = partner;
     }).catch(() => {});
     if (!myId) $("swap").textContent = "XのID未登録（最初の画面で登録）";
@@ -334,8 +428,13 @@ async function find() {
   });
 }
 
+$("status").onclick = () => {
+  const s = $("status"); if (!partnerAlt || ended) return;
+  if (s.textContent === partner) s.textContent = partnerAlt; else if (s.textContent === partnerAlt) s.textContent = partner;
+};
 function finish() {
-  ended = true; $("typing").textContent = ""; $("status").textContent = "相手が退室しました"; $("swap").disabled = true;
+  markQuick(other);
+  quizReset(); ended = true; $("typing").textContent = ""; $("status").textContent = "相手が退室しました"; $("swap").disabled = true;
 }
 
 async function showId() {
@@ -350,6 +449,12 @@ let pick = "", replyTo = "";
 const STAMPS = ["🎉 大当たり！", "💖 推し最高！", "👑 管理人参上", "🙌 わかる！", "😭 尊い…", "✨ また話そ！"];
 let theirAdmin = false;
 function stamp(n, mine, i) { add(STAMPS[n], mine, i); $("log").lastChild.classList.add("stamp"); }
+function topicCard(n, mine, i) { add("🎴 お題：" + TOPICS[n], mine, i); $("log").lastChild.classList.add("topic"); }
+$("topic").onclick = () => {
+  if (!other || ended || !ready()) return;
+  const n = nextTopic(), i = Math.random().toString(36).slice(2, 10);
+  deliver("topic", { n, i }); topicCard(n, true, i);
+};
 const find1 = id => [...$("log").children].find(p => id && p.dataset.id === id);
 
 function add(text, mine, id, q) {
@@ -403,7 +508,234 @@ $("log").onclick = e => {
   pick = id;
 };
 
+// ===== イントロクイズ（公式YouTube埋め込み・4択・速さ勝負・曲はSupabaseのsongs表）=====
+const QMAX = 5, QSHOW = 15000, QLIMIT = 20000, QPEN = 3000;
+let qz = null, yt = null, qT = [], songsCache = null, songsAt = 0;
+const shuf = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const fmt = t => (t / 1000).toFixed(2) + "秒";
+const isI = (i, n) => Number.isInteger(i) && i >= 0 && i < n;
+const okQ = (q, n) => Array.isArray(q) && q.length >= 1 && q.length <= QMAX && q.every(x => x && isI(x.s, n) && Array.isArray(x.c) && x.c.length === 4 && x.c.every(i => isI(i, n)) && x.c.includes(x.s) && new Set(x.c).size === 4);
+const qClear = () => { qT.forEach(clearTimeout); qT = []; };
+async function loadSongs(force) {
+  if (!force && songsCache && Date.now() - songsAt < 60000) return songsCache;
+  const { data, error } = await sb.from("songs").select("grp,title,vid").order("id");
+  if (error) throw error;
+  songsAt = Date.now(); return songsCache = data || [];
+}
+function gname(songs) {
+  const gl = [...new Set(songs.map(x => x.grp))];
+  return gl.length <= 3 ? gl.join("、") : `いろいろ（${gl.length}グループ）`;
+}
+function qGroupUi(list) {
+  const m = new Map(); list.forEach(x => m.set(x.grp, (m.get(x.grp) || 0) + 1));
+  const k = g => GROUPS.includes(g) ? GROUPS.indexOf(g) : 999;
+  const gs = [...m].sort((a, b) => k(a[0]) - k(b[0])), box = $("qGroup");
+  const sel = () => [...box.querySelectorAll("input:checked")].map(i => i.value);
+  const upd = () => {
+    const v = sel(), n = v.includes("*") ? list.length : list.filter(x => v.includes(x.grp)).length;
+    $("qMsg").textContent = `どのグループで遊ぶ？（複数OK）\n選んだ曲：${n}曲${n < 4 ? "（4曲以上で開始できます）" : ""}`;
+    $("qMain").disabled = n < 4;
+  };
+  const row = (val, label) => {
+    const l = document.createElement("label"), c = document.createElement("input");
+    c.type = "checkbox"; c.value = val;
+    c.onchange = () => {
+      box.querySelectorAll("input").forEach(i => { if (c.checked && i !== c && (val === "*" || i.value === "*")) i.checked = false; });
+      upd();
+    };
+    l.append(c, label); return l;
+  };
+  box.replaceChildren(row("*", `🎲 全グループからランダム（${list.length}曲）`), ...gs.map(([g, n]) => row(g, `${g}（${n}曲）`)));
+  box.hidden = false; upd();
+}
+function qBoxReset() {
+  const p = document.createElement("div"); p.id = "qPlayer";
+  const c = document.createElement("div"); c.id = "qCover"; c.textContent = "🎵";
+  $("qBox").replaceChildren(p, c);
+}
+const ytLoad = () => new Promise((ok, ng) => {
+  if (window.YT && YT.Player) return ok();
+  const s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api";
+  s.onerror = () => ng(new Error("YouTubeを読み込めませんでした"));
+  window.onYouTubeIframeAPIReady = ok; document.head.append(s);
+  setTimeout(() => ng(new Error("YouTubeを読み込めませんでした")), 15000);
+});
+function quizShow(msg, main, close) {
+  $("quiz").hidden = false; $("chat").classList.add("qz"); $("quiz").dataset.s = qz ? qz.state : "";
+  $("qGroup").hidden = true; $("qMain").disabled = false;
+  $("qMsg").textContent = msg; $("qMain").hidden = !main; $("qMain").textContent = main || "";
+  $("qClose").textContent = close || "クイズをやめる";
+}
+function quizReset() {
+  qClear(); qz = null;
+  if (yt) { try { yt.destroy(); } catch {} yt = null; }
+  qBoxReset(); $("qBtns").replaceChildren(); $("qGroup").hidden = true; $("quiz").hidden = true; $("chat").classList.remove("qz");
+}
+function quizEnd(msg) { const had = qz; quizReset(); if (msg && had) add("🎵 " + msg, false); }
+const newQz = (q, host, state, songs) => ({ q, host, state, songs, r: 0, res: { me: [], you: [] }, tot: { me: 0, you: 0 }, w: { me: 0, you: 0 } });
+
+$("quizBtn").onclick = async () => {
+  if (!other || ended || !ready() || qz) return;
+  $("quizBtn").disabled = true;
+  try {
+    const list = await loadSongs(true);
+    if (list.length < 4) return alert("クイズ用の曲がまだありません");
+    if (!other || ended || qz) return;
+    qz = newQz([], true, "pick", []);
+    quizShow("", "この内容で誘う", "やめる"); qGroupUi(list);
+  } catch (e) { showError(e); }
+  finally { $("quizBtn").disabled = false; }
+};
+function quizOffer() {
+  const v = [...$("qGroup").querySelectorAll("input:checked")].map(i => i.value);
+  const pool = (songsCache || []).filter(x => v.includes("*") || v.includes(x.grp));
+  if (pool.length < 4) return alert("曲が足りません。グループを増やしてね");
+  const songs = shuf(pool).slice(0, 30), idx = songs.map((_, i) => i);
+  const q = shuf(idx).slice(0, QMAX).map(s => ({ s, c: shuf([s, ...shuf(idx.filter(i => i !== s)).slice(0, 3)]) }));
+  qz = newQz(q, true, "inviting", songs);
+  deliver("qinv", { v: songs.map(s => s.vid), q }); quizShow("相手の返事を待っています…", "", "やめる");
+}
+async function quizInvite(p) {
+  if (ended || !p || !Array.isArray(p.v) || p.v.length < 4 || p.v.length > 30) return;
+  const busy = () => qz && !(qz.state === "pick" || (qz.state === "inviting" && me > other));
+  if (busy()) return; // 同時に誘ったときは片方だけ採用
+  let songs;
+  try {
+    let list = await loadSongs();
+    if (!p.v.every(v => list.some(s => s.vid === v))) list = await loadSongs(true);
+    songs = p.v.map(v => list.find(s => s.vid === v));
+  } catch { return deliver("qno", {}); }
+  if (songs.some(x => !x) || !okQ(p.q, songs.length)) return deliver("qno", {});
+  if (ended || busy()) return;
+  quizReset(); qz = newQz(p.q, false, "invite", songs);
+  quizShow(`🎵 相手がイントロクイズに誘っています\nグループ：${gname(songs)}\n（${p.q.length}曲・4択・正解までの速さで勝負）`, "参加する", "断る");
+}
+$("qMain").onclick = () => {
+  if (!qz) return;
+  if (qz.state === "pick") return quizOffer();
+  if (qz.state === "invite") { deliver("qacc", {}); return quizStart(); }
+  if (qz.state === "ready") quizPlay();
+};
+$("qClose").onclick = () => {
+  if (!qz) return;
+  if (qz.state === "invite") deliver("qno", {});
+  else if (qz.state !== "done" && qz.state !== "pick") deliver("qend", {});
+  quizReset();
+};
+async function quizStart() {
+  const z = qz; z.state = "init"; quizShow("準備中…", "", "クイズをやめる");
+  try {
+    await ytLoad();
+    const p = await new Promise((ok, ng) => {
+      const pl = new YT.Player("qPlayer", { width: "100%", height: 200, playerVars: { controls: 0, playsinline: 1, rel: 0, disablekb: 1, modestbranding: 1, origin: location.origin }, events: { onReady: () => ok(pl), onStateChange: qState, onError: qErr } });
+      setTimeout(() => ng(new Error("YouTubeに接続できませんでした")), 15000);
+    });
+    if (qz !== z) { try { p.destroy(); } catch {} return; }
+    yt = p; quizRound();
+  } catch (e) { quizEnd("クイズを始められませんでした"); showError(e); }
+}
+function quizRound(extra) {
+  qz.state = "ready"; $("qBtns").replaceChildren(); $("qCover").textContent = "🎵 再生ボタンを押してね";
+  quizShow((extra ? extra + "\n\n" : "") + `第${qz.r + 1}曲／${qz.q.length}`, `▶ 第${qz.r + 1}曲を再生`);
+  quizCheck();
+}
+function quizPlay() {
+  const z = qz, cur = z.q[z.r];
+  z.state = "loading"; z.pen = 0;
+  $("qMain").hidden = true; $("qCover").textContent = "🎵 読み込み中…";
+  qClear(); qT.push(setTimeout(() => { if (qz === z && z.state === "loading") qFail(); }, 12000));
+  yt.loadVideoById({ videoId: z.songs[cur.s].vid, startSeconds: 0 }); yt.playVideo();
+}
+const qFail = () => quizDone({ t: 0, ok: null }, "この曲は再生できませんでした");
+const qErr = () => { if (qz && (qz.state === "loading" || qz.state === "play")) qFail(); };
+function qState(e) {
+  const z = qz; if (!z || z.state !== "loading" || e.data !== 1) return;
+  z.state = "play"; z.t0 = performance.now(); qClear();
+  $("qCover").textContent = "🎵 イントロ再生中…";
+  $("qMsg").textContent = `第${z.r + 1}曲／${z.q.length}　この曲は？`;
+  $("qBtns").replaceChildren(...z.q[z.r].c.map(i => { const b = button(z.songs[i].title, () => quizAnswer(i, b)); return b; }));
+  qT.push(setTimeout(() => { try { yt.pauseVideo(); } catch {} if (qz === z && z.state === "play") $("qCover").textContent = "⏸ 音は止まりました。選んでね"; }, QSHOW));
+  qT.push(setTimeout(() => { if (qz === z && z.state === "play") quizAnswer(null); }, QLIMIT));
+}
+function quizAnswer(i, b) {
+  const z = qz; if (!z || z.state !== "play") return;
+  if (i !== null && i !== z.q[z.r].s) {
+    z.pen += QPEN; b.disabled = true;
+    $("qMsg").textContent = `第${z.r + 1}曲／${z.q.length}　❌ ペナルティ＋${z.pen / 1000}秒`; return;
+  }
+  const ok = i !== null;
+  quizDone({ t: Math.round(ok ? performance.now() - z.t0 + z.pen : QLIMIT + z.pen), ok });
+}
+function quizDone(res, note) {
+  const z = qz; if (!z) return;
+  qClear(); try { yt.pauseVideo(); } catch {}
+  res.r = z.r; z.res.me[z.r] = res; z.state = "wait";
+  deliver("qres", res);
+  $("qBtns").replaceChildren(); $("qMain").hidden = true; $("qCover").textContent = "🎵";
+  $("qMsg").textContent = (note ? note + "\n" : "") + (res.ok ? `⏱ ${fmt(res.t)}\n` : "") + "相手を待っています…";
+  quizCheck();
+}
+function quizRes(p) {
+  const z = qz, t = Number(p.t);
+  if (!z || !Number.isInteger(p.r) || p.r < 0 || p.r >= z.q.length || z.res.you[p.r] || !(t >= 0 && t <= 120000)) return;
+  z.res.you[p.r] = { t, ok: p.ok === true ? true : p.ok === false ? false : null, r: p.r };
+  quizCheck();
+}
+function quizCheck() {
+  const z = qz; if (!z || ["done", "invite", "init", "pick", "inviting"].includes(z.state)) return;
+  const r = z.r;
+  if (!z.res.me[r] && z.res.you[r] && z.res.you[r].ok === null) { // 相手が再生できなかった曲はノーカウント
+    qClear(); try { yt.pauseVideo(); } catch {}
+    const v = { t: 0, ok: null, r }; z.res.me[r] = v; deliver("qres", v);
+  }
+  const m = z.res.me[r], y = z.res.you[r];
+  if (!m || !y) return;
+  const name = z.songs[z.q[r].s].title; let msg;
+  if (m.ok === null || y.ok === null) msg = `「${name}」はノーカウント`;
+  else {
+    z.tot.me += m.t; z.tot.you += y.t;
+    const a = m.ok ? m.t : Infinity, b = y.ok ? y.t : Infinity;
+    const win = a < b ? "me" : b < a ? "you" : "";
+    if (win) z.w[win]++;
+    msg = `正解：${name}\n自分 ${m.ok ? fmt(m.t) : "時間切れ"} ／ 相手 ${y.ok ? fmt(y.t) : "時間切れ"}\n→ ${win === "me" ? "🎉 勝ち！" : win === "you" ? "😢 負け" : "引き分け"}`;
+  }
+  z.r++;
+  if (z.r < z.q.length) return quizRound(msg);
+  z.state = "done"; $("qBtns").replaceChildren(); $("qCover").textContent = "🎵 おつかれさま！";
+  quizShow(`${msg}\n\n━ 結果 ━\n合計タイム 自分 ${fmt(z.tot.me)} ／ 相手 ${fmt(z.tot.you)}\n曲ごとの勝ち 自分 ${z.w.me} ／ 相手 ${z.w.you}\n` + (z.tot.me < z.tot.you ? "🏆 あなたの勝ち！" : z.tot.me > z.tot.you ? "😢 相手の勝ち" : "🤝 引き分け"), "", "閉じる");
+}
+qBoxReset();
+
+// ===== 管理人：クイズの曲を追加・削除 =====
+const ytId = u => { const m = /(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/)([A-Za-z0-9_-]{11})/.exec(u); return m && m[1]; };
+$("sGrp").replaceChildren(...GROUPS.map(g => { const o = document.createElement("option"); o.value = o.textContent = g; return o; }));
+$("sAdd").onclick = async () => {
+  const v = ytId($("sUrl").value.trim()), t = $("sTitle").value.trim();
+  if (!t) return alert("曲名を入れてね");
+  if (!v) return alert("YouTubeのURLが読み取れません");
+  $("sAdd").disabled = true;
+  try {
+    await rpc("add_song", { g: $("sGrp").value, t, v });
+    $("sTitle").value = $("sUrl").value = ""; await songList(); alert("追加しました");
+  } catch (e) { showError(e); }
+  finally { $("sAdd").disabled = false; }
+};
+async function songList() {
+  const list = await loadSongs(true);
+  $("sSum").textContent = `登録済みの曲（${list.length}曲）`;
+  $("sList").replaceChildren(...list.map(s => {
+    const p = document.createElement("p"); p.textContent = `${s.grp}｜${s.title} `;
+    const b = button("削除", async () => {
+      if (!confirm(`「${s.title}」を削除しますか？`)) return;
+      try { await rpc("delete_song", { v: s.vid }); await songList(); } catch (e) { showError(e); }
+    });
+    b.style.cssText = "width:auto;margin:0;padding:.1rem .6rem"; p.append(b); return p;
+  }));
+}
+$("sBox").ontoggle = () => { if ($("sBox").open) songList().catch(showError); };
+
 async function stop() {
+  quizReset();
   clearInterval(beatTimer); clearTimeout(idleTimer);
   await leave();
   if (me) await sb.rpc("leave_room");
