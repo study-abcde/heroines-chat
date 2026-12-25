@@ -77,11 +77,15 @@ button:disabled{opacity:.5}
 <input id="name" maxlength="12" placeholder="ニックネーム">
 <details id="oshiBox"><summary id="oshiSum"></summary><div id="oshiList"></div><input id="oshiOther" maxlength="20" placeholder="その他のグループ名を入力" hidden></details>
 <select id="match"><option value="1">同じ推しの人を優先してさがす</option><option value="0">だれでもOK</option></select>
+<input id="roomPass" maxlength="20" placeholder="合言葉（ある人だけ・なければ空欄）" autocapitalize="off" autocorrect="off">
 <input id="xid" maxlength="16" placeholder="XのID（任意・教える押すまで非公開）" autocapitalize="off" autocorrect="off">
 <p><strong>出会い目的の利用は禁止です。</strong>ファン同士の推し語りに使ってね。</p>
 <p>本名・学校・住所・最寄り駅は書かないでね。嫌なことがあったら通報してください。通報すると直近の会話が管理人に送られます。</p>
 <label id="adminRow" hidden><input id="showAdmin" type="checkbox" checked style="width:auto;margin-right:.4rem">相手に「管理人」と表示する</label>
 <div id="panel">
+<input id="pWord" maxlength="20" placeholder="新しい部屋の合言葉（4〜20文字）" autocapitalize="off" autocorrect="off">
+<button type="button" id="pAdd">🔑 合言葉部屋を作る</button>
+<details id="pBox"><summary id="pSum">合言葉部屋</summary><div id="pList"></div></details>
 <input id="noticeText" maxlength="200" placeholder="お知らせ（空欄で非表示）">
 <label><input id="closed" type="checkbox" style="width:auto;margin-right:.4rem">メンテナンス中にする</label>
 <button type="button" id="save">お知らせ・メンテを反映</button>
@@ -295,6 +299,9 @@ $("go").onclick = async () => {
     if (closed && !(await rpc("claim_admin", { pass: "" }))) return alert("今はメンテナンス中です。少し待ってからもう一度試してね");
     if (await beat(false) >= LIMIT && !(await rpc("claim_admin", { pass: "" }))) return alert("今は満員です。少し待ってからもう一度試してね");
     $("adminRow").hidden = !(await rpc("claim_admin", { pass: "" }));
+    const word = $("roomPass").value.trim();
+    if (word && !(await rpc("check_room_pass", { w: word }))) return alert("その合言葉の部屋はありません");
+    roomPass = word;
     await beat(true);
     profile = { name: $("name").value.trim(), oshi: getOshi(), hideAdmin: !$("showAdmin").checked };
     $("start").hidden = true; $("chat").hidden = false;
@@ -324,10 +331,10 @@ async function find() {
   } catch {}
   dbgT = Date.now(); if (DEBUG) $("dbg").textContent = "";
   asked = ended = typing = away = false; pending = []; partner = ""; partnerAlt = ""; $("typing").textContent = ""; $("text").value = "";
-  $("log").textContent = ""; pick = replyTo = ""; $("bar").hidden = $("quote").hidden = true; $("status").textContent = "相手をさがしています…";
+  $("log").textContent = ""; pick = replyTo = ""; $("bar").hidden = $("quote").hidden = true; $("status").textContent = roomPass ? "合言葉部屋で相手をさがしています…" : "相手をさがしています…";
   $("swap").disabled = true; $("swap").textContent = "XのIDを教える";
   await beat(true);
-  const found = await rpc("find_room", { blocked: blocked().concat(recent().map(x => x.u), bans), is_test: location.pathname.includes("/test"), my_oshi: String(profile.oshi || "").slice(0, 1000), prefer: $("match").value === "1" });
+  const found = await rpc("find_room", { blocked: blocked().concat(recent().map(x => x.u), bans), is_test: location.pathname.includes("/test"), my_oshi: String(profile.oshi || "").slice(0, 1000), prefer: $("match").value === "1", ...(roomPass && { room_pass: roomPass }) });
   room = found.id;
   dbg("部屋に入った（相手待ち=" + !found.joined + "）");
   const servers = await iceServers();
@@ -741,6 +748,27 @@ function quizCheck() {
   quizShow(`${msg}\n\n━ 結果 ━\n合計タイム 自分 ${fmt(z.tot.me)} ／ 相手 ${fmt(z.tot.you)}\n曲ごとの勝ち 自分 ${z.w.me} ／ 相手 ${z.w.you}\n` + (z.tot.me < z.tot.you ? "🏆 あなたの勝ち！" : z.tot.me > z.tot.you ? "😢 相手の勝ち" : "🤝 引き分け"), "", "閉じる");
 }
 qBoxReset();
+
+// ===== 管理人：合言葉部屋 =====
+let roomPass = "";
+$("pAdd").onclick = async () => {
+  const w = $("pWord").value.trim();
+  if (w.length < 4) return alert("合言葉は4文字以上にしてね");
+  try { await rpc("add_room_pass", { w }); $("pWord").value = ""; await passList(); alert("作りました"); } catch (e) { showError(e); }
+};
+async function passList() {
+  const list = (await rpc("list_room_passes")) || [];
+  $("pSum").textContent = `合言葉部屋（${list.length}個）`;
+  $("pList").replaceChildren(...list.map(w => {
+    const p = document.createElement("p"); p.textContent = `${w} `;
+    const b = button("削除", async () => {
+      if (!confirm(`「${w}」を削除しますか？`)) return;
+      try { await rpc("delete_room_pass", { w }); await passList(); } catch (e) { showError(e); }
+    });
+    b.style.cssText = "width:auto;margin:0;padding:.1rem .6rem"; p.append(b); return p;
+  }));
+}
+$("pBox").ontoggle = () => { if ($("pBox").open) passList().catch(showError); };
 
 // ===== 管理人：クイズの曲を追加・削除 =====
 const ytId = u => { const m = /(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/)([A-Za-z0-9_-]{11})/.exec(u); return m && m[1]; };
