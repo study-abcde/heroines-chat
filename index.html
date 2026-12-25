@@ -63,6 +63,8 @@ button:disabled{opacity:.5}
 #banList p{margin:.25rem 0;padding:.3rem .6rem;border-radius:.8rem;background:var(--card);font-size:.85rem;overflow-wrap:anywhere}
 #callBox{background:var(--card);border:3px solid #ff5fa8;border-radius:.8rem;padding:.5rem .7rem;margin:.4rem 0}
 #callMsg{margin:.2rem 0;font-weight:900}
+#log img{display:block;max-width:100%;border-radius:.6rem;margin-top:.3rem}
+#log img.blur{filter:blur(24px);cursor:pointer}
 #dbg{font-size:.7rem;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card);padding:.5rem;border-radius:.6rem;max-height:40vh;overflow:auto}
 </style></head><body>
 <h1>HEROINES chat</h1>
@@ -111,6 +113,7 @@ button:disabled{opacity:.5}
 <button type="button" id="qClose">クイズをやめる</button>
 </div>
 <form id="form" class="row"><input id="text" maxlength="200" placeholder="メッセージ" autocomplete="off"><button style="width:6rem">送る</button></form>
+<button id="imgBtn" type="button">📷 写真を送る</button><input id="imgIn" type="file" accept="image/*" hidden>
 <button id="topic" type="button">🎴 お題カードを出す</button>
 <button id="callBtn" type="button" hidden>📞 通話をかける</button>
 <div id="callBox" hidden><p id="callMsg"></p><audio id="callAudio" autoplay playsinline></audio>
@@ -340,7 +343,7 @@ async function find() {
     pending.splice(0).forEach(([ev, data]) => send(ev, data));
   };
   theirAdmin = false; $("stamps").hidden = $("banBtn").hidden = $("adminRow").hidden;
-  callEnd(); callOffer = null; $("callBtn").hidden = true;
+  callEnd(); callOffer = null; $("callBtn").hidden = true; imgIn = null;
   handlers = {};
   const on = (event, fn) => { handlers[event] = fn; };
   const p = pc = new RTCPeerConnection({ iceServers: servers, iceTransportPolicy: "relay" });
@@ -390,6 +393,7 @@ async function find() {
   c.on("broadcast", { event: "bye" }, () => c === ch && finish());
   on("topic", ({ payload }) => { if (c === ch && TOPICS[payload.n]) { touch(); topicCard(payload.n, false, String(payload.i)); } });
   on("stamp", ({ payload }) => { if (c === ch && theirAdmin && STAMPS[payload.n]) { touch(); stamp(payload.n, false, String(payload.i)); } });
+  on("img", ({ payload }) => { if (c === ch) { touch(); recvImg(payload); } });
   on("callreq", () => {
     if (c !== ch || ended) return;
     if (!theirAdmin || callState) return send("callno"); // 管理人からの着信だけ受ける（相手は誰でもOK）
@@ -766,6 +770,53 @@ async function songList() {
 }
 $("sBox").ontoggle = () => { if ($("sBox").open) songList().catch(showError); };
 
+// ===== 写真（端末で小さくして、接続の中だけで送る。サーバーには残らない）=====
+let imgIn = null, lastImg = 0;
+function addImage(url, mine, id) {
+  const p = document.createElement("p"), t = document.createElement("span"), im = document.createElement("img");
+  p.dataset.id = id; t.textContent = "📷 写真"; im.src = url; im.alt = "写真";
+  if (!mine) { // 相手の写真は、タップするまでぼかす
+    im.className = "blur"; t.textContent = "📷 写真（タップで表示）";
+    im.onclick = e => { e.stopPropagation(); im.className = ""; t.textContent = "📷 写真"; };
+  }
+  p.append(t, im, document.createElement("b"));
+  if (mine) p.className = "me";
+  $("log").append(p); $("log").scrollTop = 1e9;
+}
+function recvImg(p) {
+  const i = String(p.i), k = Number(p.k), n = Number(p.n), d = String(p.d);
+  if (!Number.isInteger(k) || !Number.isInteger(n) || n < 1 || n > 40 || k < 0 || k >= n || d.length > 16000) return;
+  if (!imgIn || imgIn.i !== i) imgIn = { i, n, parts: [], len: 0 };
+  if (k !== imgIn.parts.length) { imgIn = null; return; }
+  imgIn.parts.push(d); imgIn.len += d.length;
+  if (imgIn.len > 450000) { imgIn = null; return; }
+  if (imgIn.parts.length === n) {
+    const url = imgIn.parts.join(""), id = imgIn.i; imgIn = null;
+    if (/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(url)) addImage(url, false, id);
+  }
+}
+async function shrink(f) {
+  const bmp = await createImageBitmap(f);
+  for (const [max, q] of [[800, .7], [640, .55], [480, .45]]) { // 再エンコードで位置情報などは消える
+    const sc = Math.min(1, max / Math.max(bmp.width, bmp.height)), c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    const u = c.toDataURL("image/jpeg", q); if (u.length <= 400000) return u;
+  }
+  throw new Error("too big");
+}
+$("imgBtn").onclick = () => { if (other && !ended && ready()) $("imgIn").click(); };
+$("imgIn").onchange = async () => {
+  const f = $("imgIn").files[0]; $("imgIn").value = "";
+  if (!f || !other || ended || !ready()) return;
+  if (Date.now() - lastImg < 3000) return alert("少し待ってからもう一度送ってね");
+  lastImg = Date.now();
+  try {
+    const url = await shrink(f), id = Math.random().toString(36).slice(2, 10), parts = url.match(/.{1,12000}/g);
+    parts.forEach((d, k) => deliver("img", { i: id, k, n: parts.length, d }));
+    addImage(url, true, id);
+  } catch { alert("この写真は送れませんでした"); }
+};
 // ===== 通話（管理人どうし・マイクの音声をWebRTCに追加）=====
 let callState = "", localStream = null, callOffer = null, callTimer = 0, callKeep = 0;
 function callUi(st) {
