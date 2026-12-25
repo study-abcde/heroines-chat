@@ -61,6 +61,8 @@ button:disabled{opacity:.5}
 #banBox summary{cursor:pointer;font-weight:900;padding:.3rem 0}
 #banList{max-height:14rem;overflow-y:auto}
 #banList p{margin:.25rem 0;padding:.3rem .6rem;border-radius:.8rem;background:var(--card);font-size:.85rem;overflow-wrap:anywhere}
+#callBox{background:var(--card);border:3px solid #ff5fa8;border-radius:.8rem;padding:.5rem .7rem;margin:.4rem 0}
+#callMsg{margin:.2rem 0;font-weight:900}
 #dbg{font-size:.7rem;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card);padding:.5rem;border-radius:.6rem;max-height:40vh;overflow:auto}
 </style></head><body>
 <h1>HEROINES chat</h1>
@@ -110,6 +112,9 @@ button:disabled{opacity:.5}
 </div>
 <form id="form" class="row"><input id="text" maxlength="200" placeholder="メッセージ" autocomplete="off"><button style="width:6rem">送る</button></form>
 <button id="topic" type="button">🎴 お題カードを出す</button>
+<button id="callBtn" type="button" hidden>📞 通話をかける</button>
+<div id="callBox" hidden><p id="callMsg"></p><audio id="callAudio" autoplay playsinline></audio>
+<button type="button" id="callYes">応答する</button><button type="button" id="callMute" hidden>🎙 ミュートにする</button><button type="button" id="callNo">切る</button></div>
 <button id="quizBtn" type="button">🎵 イントロクイズ</button>
 <button id="swap">XのIDを教える</button>
 <button id="skip">次の相手へ</button>
@@ -335,6 +340,7 @@ async function find() {
     pending.splice(0).forEach(([ev, data]) => send(ev, data));
   };
   theirAdmin = false; $("stamps").hidden = $("banBtn").hidden = $("adminRow").hidden;
+  callEnd(); callOffer = null; $("callBtn").hidden = true;
   handlers = {};
   const on = (event, fn) => { handlers[event] = fn; };
   const p = pc = new RTCPeerConnection({ iceServers: servers, iceTransportPolicy: "relay" });
@@ -357,6 +363,10 @@ async function find() {
     };
   };
   p.ondatachannel = e => use(e.channel);
+  p.ontrack = e => {
+    const a = $("callAudio"); a.srcObject = e.streams[0] || new MediaStream([e.track]);
+    a.play().catch(() => { $("callMsg").textContent += "（音が出ないときは画面をタップ）"; document.addEventListener("click", () => a.play(), { once: true }); });
+  };
   p.onicecandidate = e => { dbg(e.candidate ? "自分の候補: " + ctype(e.candidate.candidate) : "候補の収集おわり"); if (c === ch && e.candidate) signal("ice", e.candidate.toJSON()); };
   p.onconnectionstatechange = () => {
     dbg("conn: " + p.connectionState);
@@ -364,6 +374,7 @@ async function find() {
     finish(); $("status").textContent = "接続が切れました。「次の相手へ」を押してね";
   };
   const step = fn => { queue = queue.then(() => c === ch && fn()).catch(e => { dbg("エラー: " + (e && (e.message || e))); showError(e); }); };
+  callOffer = () => step(async () => { await p.setLocalDescription(await p.createOffer()); signal("sdp", p.localDescription.toJSON()); });
   c.on("broadcast", { event: "sdp" }, ({ payload }) => step(async () => {
     dbg("sdp受信: " + payload.type);
     await p.setRemoteDescription(payload);
@@ -379,6 +390,14 @@ async function find() {
   c.on("broadcast", { event: "bye" }, () => c === ch && finish());
   on("topic", ({ payload }) => { if (c === ch && TOPICS[payload.n]) { touch(); topicCard(payload.n, false, String(payload.i)); } });
   on("stamp", ({ payload }) => { if (c === ch && theirAdmin && STAMPS[payload.n]) { touch(); stamp(payload.n, false, String(payload.i)); } });
+  on("callreq", () => {
+    if (c !== ch || ended) return;
+    if (!theirAdmin || callState) return send("callno"); // 管理人からの着信だけ受ける（相手は誰でもOK）
+    touch(); callUi("incoming");
+  });
+  on("callok", () => { if (c === ch && callState === "calling") { clearTimeout(callTimer); callUi("active"); if (callOffer && me < other) callOffer(); } });
+  on("callno", () => { if (c === ch && callState) { callEnd(); add("📞 通話はつながりませんでした", false); } });
+  on("callend", () => { if (c === ch && callState) { callEnd(); add("📞 通話が終わりました", false); } });
   on("qinv", ({ payload }) => { if (c === ch) { touch(); quizInvite(payload).catch(() => {}); } });
   on("qacc", () => { if (c === ch && qz && qz.host && qz.state === "inviting") quizStart(); });
   on("qno", () => { if (c === ch) quizEnd("相手が断りました"); });
@@ -398,6 +417,7 @@ async function find() {
     other = o.uid; connAt = Date.now();
     const nm = String(o.name).slice(0, 12).replaceAll("管理人", "");
     bname = `${nm}（${oshiText(o.oshi)}）`;
+    if (!callState) $("callBtn").hidden = $("adminRow").hidden;
     const many = String(o.oshi || "").split("|").length > 5, tap = many ? "（タップで全表示）" : "";
     const fullOshi = String(o.oshi || "").split("|").join("、").replaceAll("管理人", "").slice(0, 300);
     const mk = who => many ? `${nm}さん（${who}推しグル：${fullOshi}）とつながりました` : "";
@@ -414,7 +434,7 @@ async function find() {
       signal("sdp", p.localDescription.toJSON());
     });
     rpc("partner_is_admin", { r: room }).then(yes => {
-      if (c === ch) theirAdmin = yes === true;
+      if (c === ch) { theirAdmin = yes === true; if (!callState) $("callBtn").hidden = $("adminRow").hidden; }
       if (!yes || o.hideAdmin || c !== ch || ended) return;
       partner = `${nm}さん（管理人／推しグル：${oshiText(o.oshi)}）とつながりました${tap}`; partnerAlt = mk("管理人／");
       if (!away && ready()) $("status").textContent = partner;
@@ -446,7 +466,7 @@ $("status").onclick = () => {
 };
 function finish() {
   markQuick(other);
-  quizReset(); ended = true; $("typing").textContent = ""; $("status").textContent = "相手が退室しました"; $("swap").disabled = true;
+  quizReset(); callEnd(); ended = true; $("typing").textContent = ""; $("status").textContent = "相手が退室しました"; $("swap").disabled = true;
 }
 
 async function showId() {
@@ -746,6 +766,42 @@ async function songList() {
 }
 $("sBox").ontoggle = () => { if ($("sBox").open) songList().catch(showError); };
 
+// ===== 通話（管理人どうし・マイクの音声をWebRTCに追加）=====
+let callState = "", localStream = null, callOffer = null, callTimer = 0, callKeep = 0;
+function callUi(st) {
+  callState = st; clearInterval(callKeep);
+  $("callBox").hidden = !st; $("callBtn").hidden = !!st || !(!$("adminRow").hidden && other && !ended);
+  $("callYes").hidden = st !== "incoming"; $("callMute").hidden = st !== "active";
+  $("callNo").textContent = st === "incoming" ? "断る" : st === "calling" ? "やめる" : "通話を終える";
+  $("callMsg").textContent = st === "incoming" ? "📞 相手から通話です" : st === "calling" ? "📞 呼び出し中…" : st === "active" ? "🎧 通話中" : "";
+  if (st === "active") callKeep = setInterval(touch, 30000); // 通話中は3分切断させない
+}
+function callEnd() {
+  clearTimeout(callTimer);
+  if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+  $("callAudio").srcObject = null; $("callMute").textContent = "🎙 ミュートにする"; callUi("");
+}
+async function micOn() {
+  const s = localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  s.getTracks().forEach(t => pc.addTrack(t, s));
+}
+$("callBtn").onclick = async () => {
+  if (!pc || !ready() || ended || $("adminRow").hidden || callState) return; // かけられるのは管理人だけ
+  try { await micOn(); } catch { callEnd(); return alert("マイクを使えませんでした。ブラウザでマイクを許可してね"); }
+  callUi("calling"); send("callreq");
+  callTimer = setTimeout(() => { if (callState === "calling") { send("callend"); callEnd(); } }, 30000);
+};
+$("callYes").onclick = async () => {
+  if (callState !== "incoming") return;
+  try { await micOn(); } catch { send("callno"); callEnd(); return alert("マイクを使えませんでした。ブラウザでマイクを許可してね"); }
+  callUi("active"); send("callok");
+  if (callOffer && me < other) callOffer(); // 先にオファーを出す役の側だけが接続し直す
+};
+$("callNo").onclick = () => { if (!callState) return; send(callState === "incoming" ? "callno" : "callend"); callEnd(); };
+$("callMute").onclick = () => {
+  const t = localStream && localStream.getAudioTracks()[0]; if (!t) return;
+  t.enabled = !t.enabled; $("callMute").textContent = t.enabled ? "🎙 ミュートにする" : "🔇 ミュート解除";
+};
 // ===== 管理人：BAN =====
 $("banBtn").onclick = async () => {
   if (!other || ended) return;
@@ -774,7 +830,7 @@ async function banList() {
 }
 $("banBox").ontoggle = () => { if ($("banBox").open) banList().catch(showError); };
 async function stop() {
-  quizReset();
+  quizReset(); callEnd();
   clearInterval(beatTimer); clearTimeout(idleTimer);
   await leave();
   if (me) await sb.rpc("leave_room");
