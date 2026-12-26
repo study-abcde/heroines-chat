@@ -126,7 +126,7 @@ button:disabled{opacity:.5}
 <button id="swap">XのIDを教える</button>
 <button id="skip">次の相手へ</button>
 <button id="banBtn" type="button" hidden>🚫 この相手をBANする</button>
-<div class="row"><button id="next">終了</button><button id="report">通報・ブロック</button></div>
+<div class="row"><button id="next">終了</button><button id="report">通報</button></div>
 <pre id="dbg" hidden></pre>
 </section>
 
@@ -174,21 +174,7 @@ let me, room, ch, other, profile, myId, asked, ended, typing = false;
 let idleTimer, beatTimer, typingTimer, goneTimer, joinTimer, pingTimer;
 let away = false, pending = [], partner = "", partnerAlt = "", bname = "", bans = [];
 try { $("xid").value = localStorage.xid || ""; } catch {}
-const blocked = () => { try { return JSON.parse(localStorage.sbBlocked || "[]"); } catch { return []; } };
-// 一瞬で終わった相手とは、しばらく当たらないようにする（30秒以内に終わったら10分間さける）
-const QUICK_MS = 30000, AVOID_MS = 600000;
-let connAt = 0, recentMem = [];
-const recent = () => {
-  let r = recentMem;
-  try { r = JSON.parse(localStorage.sbRecent || "[]"); } catch {}
-  r = r.filter(x => x && x.u && Date.now() - x.t < AVOID_MS);
-  return recentMem = r;
-};
-const markQuick = uid => {
-  if (!uid || !connAt || Date.now() - connAt > QUICK_MS) return;
-  const r = recent().filter(x => x.u !== uid); r.push({ u: uid, t: Date.now() }); recentMem = r;
-  try { localStorage.sbRecent = JSON.stringify(r); } catch {}
-};
+let connAt = 0;
 const rpc = async (name, args) => { const { data, error } = await sb.rpc(name, args); if (error) throw error; return data; };
 const beat = async active => { const n = await rpc("beat", { active }); $("count").textContent = `今の人数：${n}人`; return n; };
 // 最近話した人の履歴（この端末にだけ保存。最大30人）
@@ -323,7 +309,7 @@ async function leave() {
 }
 
 async function find() {
-  markQuick(other); connAt = 0;
+  connAt = 0;
   await leave(); quizReset();
   try { // BAN中なら使えない。BANした人の一覧も取る（SQL実行前はエラーを無視）
     if (await rpc("is_banned")) { alert("このアカウントでは利用できません"); return stop(); }
@@ -334,7 +320,7 @@ async function find() {
   $("log").textContent = ""; pick = replyTo = ""; $("bar").hidden = $("quote").hidden = true; $("status").textContent = roomPass ? "合言葉部屋で相手をさがしています…" : "相手をさがしています…";
   $("swap").disabled = true; $("swap").textContent = "XのIDを教える";
   await beat(true);
-  const found = await rpc("find_room", { blocked: blocked().concat(recent().map(x => x.u), bans), is_test: location.pathname.includes("/test"), my_oshi: String(profile.oshi || "").slice(0, 1000), prefer: $("match").value === "1", ...(roomPass && { room_pass: roomPass }) });
+  const found = await rpc("find_room", { blocked: bans, is_test: location.pathname.includes("/test"), my_oshi: String(profile.oshi || "").slice(0, 1000), prefer: $("match").value === "1", ...(roomPass && { room_pass: roomPass }) });
   room = found.id;
   dbg("部屋に入った（相手待ち=" + !found.joined + "）");
   const servers = await iceServers();
@@ -476,7 +462,6 @@ $("status").onclick = () => {
   if (s.textContent === partner) s.textContent = partnerAlt; else if (s.textContent === partnerAlt) s.textContent = partner;
 };
 function finish() {
-  markQuick(other);
   quizReset(); callEnd(); ended = true; $("typing").textContent = ""; $("status").textContent = "相手が退室しました"; $("swap").disabled = true;
 }
 
@@ -978,10 +963,9 @@ $("text").oninput = () => setTyping(!!$("text").value);
 $("text").onblur = () => setTyping(false);
 
 $("report").onclick = async () => {
-  if (!other || !confirm("通報してブロックしますか？")) return;
+  if (!other || !confirm("通報しますか？")) return;
   const log = [...$("log").children].slice(-20).map(p => (p.className ? "自分: " : "相手: ") + p.textContent).join("\n");
   await rpc("report", { r: room, body: log });
-  try { localStorage.sbBlocked = JSON.stringify([...blocked(), other]); } catch {}
   await stop();
 };
 </script>
