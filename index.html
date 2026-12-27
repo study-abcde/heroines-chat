@@ -70,6 +70,7 @@ button:disabled{opacity:.5}
 <h1>HEROINES chat</h1>
 <p>HEROINESファン同士の1対1チャット（非公式のファンサイトです）</p>
 
+<div id="adminHere" hidden style="position:fixed;top:calc(env(safe-area-inset-top,0px) + 4px);left:50%;transform:translateX(-50%);z-index:99;background:#ffe066;color:#222;padding:2px 12px;border-radius:99px;font-size:.8rem;font-weight:bold;white-space:nowrap;pointer-events:none">👑 管理人出現中</div>
 <p id="notice" hidden></p>
 <p id="count">今の人数：「相手をさがす」を押すと表示</p>
 
@@ -733,6 +734,20 @@ function quizCheck() {
   quizShow(`${msg}\n\n━ 結果 ━\n合計タイム 自分 ${fmt(z.tot.me)} ／ 相手 ${fmt(z.tot.you)}\n曲ごとの勝ち 自分 ${z.w.me} ／ 相手 ${z.w.you}\n` + (z.tot.me < z.tot.you ? "🏆 あなたの勝ち！" : z.tot.me > z.tot.you ? "😢 相手の勝ち" : "🤝 引き分け"), "", "閉じる");
 }
 qBoxReset();
+
+// ===== 管理人出現中の表示 =====
+// ?admin で開いている管理人が15秒ごとに知らせる。全員は60秒ごとに確認（通信量の節約）
+async function adminHere() {
+  if (document.hidden) return;
+  try { $("adminHere").hidden = !(await rpc("admin_here")); } catch {}
+}
+async function adminPing() {
+  if (document.hidden || !new URLSearchParams(location.search).has("admin")) return;
+  try { await rpc("admin_ping"); $("adminHere").hidden = false; } catch {}
+}
+adminPing(); adminHere();
+setInterval(adminPing, 15000); setInterval(adminHere, 60000);
+document.addEventListener("visibilitychange", () => { adminPing(); adminHere(); });
 
 // ===== 管理人：合言葉部屋 =====
 let roomPass = "";
